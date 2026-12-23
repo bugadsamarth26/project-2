@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blood Donation Compatibility</title>
+  <style>
+    :root{
+      --bg:#0f172a;           /* slate-900 */
+      --panel:#111827cc;      /* gray-900 w/ alpha */
+      --text:#e5e7eb;         /* gray-200 */
+      --muted:#94a3b8;        /* slate-400 */
+      --accent:#ef4444;       /* red-500 */
+      --accent-soft:#fecaca;  /* red-200 */
+      --link:#38bdf8;         /* sky-400 */
+      --green:#22c55e;        /* green-500 */
+      --blue:#60a5fa;         /* blue-400 */
+      --yellow:#f59e0b;       /* amber-500 */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, Ubuntu, Cantarell, Helvetica Neue, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text); background: radial-gradient(1200px 800px at 20% 10%, #1f2937 0%, var(--bg) 55%);
+      overflow-x:hidden;
+    }
+    header{
+      position:sticky; top:0; z-index:10;
+      backdrop-filter: blur(8px);
+      background: linear-gradient(180deg, #0b1222cc, #0b122200);
+      border-bottom:1px solid #1f2937;
+    }
+    .container{max-width:1100px; margin:0 auto; padding:20px 20px 0}
+    .title{font-size: clamp(28px, 4vw, 44px); font-weight:800; letter-spacing:0.3px;}
+    .subtitle{color:var(--muted); margin-top:6px}
+
+    .panel{background:var(--panel); border:1px solid #1f2937; border-radius:18px; padding:16px; box-shadow: 0 10px 30px #0005;}
+    .controls{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+    .controls .group{display:flex; gap:10px; align-items:center}
+    label{font-size:14px; color:var(--muted)}
+    select,button{appearance:none; background:#0b1222; color:var(--text); border:1px solid #1f2937; padding:10px 12px; border-radius:12px; font-weight:600}
+    button{cursor:pointer; transition:transform .08s ease, background .2s ease}
+    button:hover{transform:translateY(-1px)}
+    .toggle{display:inline-flex; background:#0b1222; border:1px solid #1f2937; border-radius:12px; overflow:hidden}
+    .toggle button{border:0; padding:10px 14px}
+    .toggle button.active{background:linear-gradient(180deg, #ef444420, #ef444410); color:#fff; box-shadow:inset 0 0 0 1px #ef444440}
+
+    main{display:grid; grid-template-columns: 1.2fr 0.8fr; gap:18px; padding:18px}
+    @media (max-width: 950px){ main{grid-template-columns:1fr;}}
+
+    /* Diagram */
+    #diagram{width:100%; aspect-ratio: 1.6/1; display:block}
+    .node{cursor:pointer}
+    .node circle{fill:#111827; stroke:#374151; stroke-width:2}
+    .node text{font-weight:800; font-size:14px; pointer-events:none}
+    .node .badge{font-weight:700; fill:var(--muted); font-size:11px}
+    .node.active circle{stroke:var(--accent); filter: drop-shadow(0 0 10px #ef444433)}
+    .node.active text{fill:#fff}
+
+    .edge{opacity:.2; transition:opacity .2s ease}
+    .edge path{stroke:#cbd5e1; stroke-width:2; fill:none; marker-end:url(#arrow)}
+    .edge.highlight path{stroke:var(--accent); opacity:1}
+    .edge.incoming path{stroke:var(--blue); opacity:1}
+
+    /* Pulse animation for active node */
+    .ring{stroke:var(--accent); stroke-width:2; fill:none; opacity:0}
+    .node.active .ring{opacity:1; animation:pulse 1.8s ease-out infinite}
+    @keyframes pulse{0%{r:26; opacity:.8} 70%{r:40; opacity:0} 100%{opacity:0}}
+
+    /* Table */
+    table{width:100%; border-collapse:separate; border-spacing:0 8px}
+    thead th{font-size:12px; color:var(--muted); text-align:left; padding:4px 10px}
+    tbody td{background:#0b1222; border:1px solid #1f2937; padding:10px; font-weight:600}
+    tbody tr td:first-child{border-radius:10px 0 0 10px}
+    tbody tr td:last-child{border-radius:0 10px 10px 0}
+    .pill{display:inline-block; padding:4px 8px; border-radius:999px; border:1px solid #374151; margin:2px 6px 2px 0; font-size:12px}
+    .pill.donate{border-color:#ef4444; background:#ef444410}
+    .pill.receive{border-color:#60a5fa; background:#60a5fa10}
+
+    footer{color:var(--muted); padding:20px 20px 60px; text-align:center}
+    a{color:var(--link)}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="panel">
+        <div class="title">Blood Donation Compatibility</div>
+        <div class="subtitle">Hover or tap a blood group to see who they can <b>donate to</b> and <b>receive from</b>. Toggle views and explore the interactive table.</div>
+        
+        <div class="controls" style="margin-top:12px">
+          <div class="group">
+            <label for="groupSelect">Jump to group:</label>
+            <select id="groupSelect" aria-label="Select blood group">
+              <option value="">— Select —</option>
+            </select>
+          </div>
+          <div class="group">
+            <span style="font-size:14px; color:var(--muted)">View</span>
+            <div class="toggle" role="tablist" aria-label="View mode">
+              <button id="viewDonate" class="active" role="tab" aria-selected="true">Donate To</button>
+              <button id="viewReceive" role="tab" aria-selected="false">Receive From</button>
+            </div>
+          </div>
+          <button id="resetBtn" title="Reset view">Reset</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel">
+      <svg id="diagram" viewBox="0 0 900 560" aria-label="Donation compatibility diagram">
+        <defs>
+          <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L0,6 L9,3 z" fill="currentColor"></path>
+          </marker>
+        </defs>
+        <!-- Edges and nodes injected by JS -->
+      </svg>
+    </section>
+
+    <aside class="panel">
+      <h3 style="margin:6px 0 10px">Compatibility Table</h3>
+      <table aria-label="Compatibility table">
+        <thead>
+          <tr><th>Blood Group</th><th>Can Donate To</th><th>Can Receive From</th></tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </aside>
+  </main>
+
+  <footer class="container">
+    <p>Educational use only. For medical decisions, consult a healthcare professional.</p>
+  </footer>
+
+  <script>
+    const GROUPS = ["O-","O+","A-","A+","B-","B+","AB-","AB+"];
+
+    // Compatibility map: who each group CAN DONATE TO
+    const DONATE_TO = {
+      "O-": ["O-","O+","A-","A+","B-","B+","AB-","AB+"],
+      "O+": ["O+","A+","B+","AB+"],
+      "A-": ["A-","A+","AB-","AB+"],
+      "A+": ["A+","AB+"],
+      "B-": ["B-","B+","AB-","AB+"],
+      "B+": ["B+","AB+"],
+      "AB-": ["AB-","AB+"],
+      "AB+": ["AB+"]
+    };
+
+    // Derive RECEIVE_FROM by reversing DONATE_TO
+    const RECEIVE_FROM = Object.fromEntries(GROUPS.map(g=>[g,[]]));
+    for(const donor of GROUPS){
+      for(const rec of DONATE_TO[donor]){
+        RECEIVE_FROM[rec].push(donor);
+      }
+    }
+
+    // Layout nodes on a nice circle
+    const positions = {};
+    const center = {x: 450, y: 285};
+    const radius = 210;
+    GROUPS.forEach((g, i)=>{
+      const angle = (i / GROUPS.length) * Math.PI*2 - Math.PI/2; // start at top
+      positions[g] = { x: center.x + radius*Math.cos(angle), y: center.y + radius*Math.sin(angle) };
+    });
+
+    const svg = document.getElementById('diagram');
+
+    // Create groups for edges/nodes
+    const edgesLayer = document.createElementNS('http://www.w3.org/2000/svg','g');
+    const nodesLayer = document.createElementNS('http://www.w3.org/2000/svg','g');
+    svg.appendChild(edgesLayer); svg.appendChild(nodesLayer);
+
+    // Build edges
+    const edges = [];
+    for(const donor of GROUPS){
+      for(const rec of DONATE_TO[donor]){
+        const e = makeEdge(donor, rec);
+        edgesLayer.appendChild(e.g);
+        edges.push(e);
+      }
+    }
+
+    // Build nodes
+    const nodes = {};
+    for(const g of GROUPS){
+      const n = makeNode(g);
+      nodesLayer.appendChild(n);
+      nodes[g] = n;
+    }
+
+    // Populate select and table
+    const select = document.getElementById('groupSelect');
+    GROUPS.forEach(g=>{
+      const opt = document.createElement('option');
+      opt.value=g; opt.textContent=g; select.appendChild(opt);
+    });
+
+    const tbody = document.getElementById('tableBody');
+    for(const g of GROUPS){
+      const tr = document.createElement('tr');
+      const tdG = document.createElement('td'); tdG.textContent = g; tr.appendChild(tdG);
+
+      const tdDonate = document.createElement('td');
+      DONATE_TO[g].forEach(x=>{
+        const span = document.createElement('span'); span.className='pill donate'; span.textContent=x; tdDonate.appendChild(span);
+      });
+      tr.appendChild(tdDonate);
+
+      const tdReceive = document.createElement('td');
+      RECEIVE_FROM[g].forEach(x=>{
+        const span = document.createElement('span'); span.className='pill receive'; span.textContent=x; tdReceive.appendChild(span);
+      });
+      tr.appendChild(tdReceive);
+
+      tr.addEventListener('mouseenter', ()=>focusGroup(g));
+      tr.addEventListener('mouseleave', resetFocus);
+      tr.style.cursor='pointer';
+      tbody.appendChild(tr);
+    }
+
+    // Interactions
+    let mode = 'donate'; // 'donate' | 'receive'
+    const btnDonate = document.getElementById('viewDonate');
+    const btnReceive = document.getElementById('viewReceive');
+    const resetBtn = document.getElementById('resetBtn');
+
+    btnDonate.addEventListener('click', ()=>{setMode('donate')});
+    btnReceive.addEventListener('click', ()=>{setMode('receive')});
+    resetBtn.addEventListener('click', resetFocus);
+
+    select.addEventListener('change', (e)=>{
+      const g = e.target.value; if(!g){resetFocus(); return;} focusGroup(g);
+    });
+
+    function setMode(m){
+      mode = m;
+      btnDonate.classList.toggle('active', m==='donate');
+      btnReceive.classList.toggle('active', m==='receive');
+      // Re-run highlight with current selection if any
+      const active = document.querySelector('.node.active');
+      if(active){ focusGroup(active.dataset.group); }
+    }
+
+    function focusGroup(group){
+      // Activate node
+      for(const g of GROUPS){ nodes[g].classList.toggle('active', g===group); }
+
+      // Dim all edges
+      edges.forEach(e=>{ e.g.classList.remove('highlight','incoming'); e.g.style.opacity=.08; });
+
+      // Highlight either outgoing or incoming
+      if(mode==='donate'){
+        edges.filter(e=>e.from===group).forEach(e=>{
+          e.g.classList.add('highlight'); e.g.style.opacity=1;
+        });
+      }else{
+        edges.filter(e=>e.to===group).forEach(e=>{
+          e.g.classList.add('incoming'); e.g.style.opacity=1;
+        });
+      }
+    }
+
+    function resetFocus(){
+      for(const g of GROUPS){ nodes[g].classList.remove('active'); }
+      edges.forEach(e=>{ e.g.classList.remove('highlight','incoming'); e.g.style.opacity=.2; });
+      select.value='';
+    }
+
+    // Helpers to build SVG elements
+    function makeEdge(from, to){
+      const p1 = positions[from], p2 = positions[to];
+      // Slight curve using quadratic Bezier through mid + outward normal
+      const mx = (p1.x + p2.x)/2, my = (p1.y + p2.y)/2;
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const len = Math.hypot(dx,dy)||1; const nx = -dy/len, ny = dx/len;
+      const curve = 18; // curvature amount
+      const cx = mx + nx*curve, cy = my + ny*curve;
+
+      // shorten line so it ends at circle edge (approx 24px radius)
+      const r = 26; // node radius
+      const s1x = p1.x + (dx/len)*r, s1y = p1.y + (dy/len)*r;
+      const s2x = p2.x - (dx/len)*r, s2y = p2.y - (dy/len)*r;
+
+      const pathStr = `M ${s1x} ${s1y} Q ${cx} ${cy} ${s2x} ${s2y}`;
+      const g = svgEl('g', {class:'edge'});
+      const path = svgEl('path', {d:pathStr});
+
+      // animated dash draw-in
+      path.style.strokeDasharray = '400';
+      path.style.strokeDashoffset = '400';
+      path.style.animation = `draw 1.4s ease forwards ${Math.random()*0.6}s`;
+      const style = document.createElement('style');
+      style.textContent = `@keyframes draw{to{stroke-dashoffset:0}}`;
+      document.head.appendChild(style);
+
+      g.appendChild(path);
+      return {g, path, from, to};
+    }
+
+    function makeNode(g){
+      const {x,y} = positions[g];
+      const node = svgEl('g', {class:'node', tabindex:0, 'data-group':g});
+      const circle = svgEl('circle', {cx:x, cy:y, r:26});
+      const ring = svgEl('circle', {cx:x, cy:y, r:26, class:'ring'});
+      const label = svgEl('text', {x, y:y+4, 'text-anchor':'middle', fill:'#ffffff'});
+      label.textContent = g;
+
+      node.appendChild(circle); node.appendChild(ring); node.appendChild(label);
+
+      node.addEventListener('mouseenter', ()=>focusGroup(g));
+      node.addEventListener('mouseleave', resetFocus);
+      node.addEventListener('focus', ()=>focusGroup(g));
+      node.addEventListener('blur', resetFocus);
+      node.addEventListener('click', ()=>{
+        // cycle mode on click if already active
+        const isActive = node.classList.contains('active');
+        focusGroup(g);
+        if(isActive){ setMode(mode==='donate'?'receive':'donate'); }
+      });
+
+      // Small badge for universal donor/recipient
+      if(g==="O-"){
+        const t = svgEl('text', {x, y:y+36, 'text-anchor':'middle', class:'badge'}); t.textContent = 'Universal Donor'; node.appendChild(t);
+      }
+      if(g==="AB+"){
+        const t = svgEl('text', {x, y:y+36, 'text-anchor':'middle', class:'badge'}); t.textContent = 'Universal Recipient'; node.appendChild(t);
+      }
+
+      return node;
+    }
+
+    function svgEl(tag, attrs){
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for(const k in attrs){ el.setAttribute(k, attrs[k]); }
+      return el;
+    }
+  </script>
+</body>
+</html>
